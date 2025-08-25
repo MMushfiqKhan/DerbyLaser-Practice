@@ -11,11 +11,11 @@ pygame.display.set_caption("Derby Laser")
 display_surface = pygame.display.set_mode((WIDTH, HEIGHT))
 clock = pygame.time.Clock()
 running = True
+final_score = 0
 
 # colors 
 cosmos = "#001e3c"
 milk = '#fefefa'
-
 
 # surfaces/imports
 star_surf = pygame.image.load(join("Images", "background", "star1", "star1_1.png")).convert_alpha()
@@ -24,6 +24,7 @@ star_w = int(star_surf.get_width())
 star_h = int(star_surf.get_height())
 debris1_surf = pygame.image.load(join("Images","obstacle","debris1","debris1_1.png")).convert_alpha()
 laser_surf = pygame.image.load(join("Images", "Laser", "Laser1.png")).convert_alpha()
+heart_surf = pygame.image.load(join("Images", "background", "hearts", "hearts1.png" )).convert_alpha()
 Font1 = pygame.font.Font(join("Fonts", "marlon.ttf"),size=48)
 explosion_frames = [pygame.image.load(join("Images","obstacle", "debris_1_bframes",f"Debris1_Blast000864{i:02}.png")).convert_alpha()  for i in range(48)]
 laser_sound = pygame.mixer.Sound(join("Audios","shoot","shoot-5.mp3"))
@@ -63,6 +64,14 @@ class car(pygame.sprite.Sprite):
         self.direction.x = int(keys[pygame.K_d]) - int(keys[pygame.K_a]) 
         self.direction.y = int(keys[pygame.K_s]) - int(keys[pygame.K_w])
         self.direction = self.direction.normalize() if self.direction else self.direction
+        if self.rect.right > WIDTH:
+            self.rect.right = WIDTH
+        if self.rect.left < 0:
+            self.rect.left = 0
+        if self.rect.bottom > HEIGHT + 30:
+            self.rect.bottom = HEIGHT + 30
+        if self. rect.top < 10:
+            self.rect.top = 10
         # car death if it lives reach 0
         if self.lives <= 0:
             self.kill()
@@ -120,6 +129,8 @@ class debris(pygame.sprite.Sprite):
         self.rotate = 0
         self.rotospeed = randint(20, 50)
     def update(self,dt):
+        if WIDTH < self.rect.centerx or 0 > self.rect.centerx :
+            self.direction.x *= -1
         self.rotate += self.rotospeed * dt
         self.image = pygame.transform.rotozoom(self.ogsurf,(self.rotate),1)
         self.rect = self.image.get_frect(center = self.rect.center)
@@ -127,7 +138,26 @@ class debris(pygame.sprite.Sprite):
         if self.rect.top > HEIGHT :
             self.kill()
 
+class Heart(pygame.sprite.Sprite):
+    def __init__(self, surf, pos,groups):
+        super().__init__(groups)
+        self.image = surf
+        self.rect = self.image.get_rect(topleft = pos)
+    
+
 # functions
+def update_lives(image, lives, group):
+        group.empty()
+
+        spacing = 5
+        total_width = lives * (image.get_width() + spacing) - spacing
+        start_x = (WIDTH - total_width) // 2
+        y = HEIGHT - image.get_height() - 20  # bottom padding
+
+        for i in range(lives):
+            x = start_x + i * (image.get_width() + spacing)
+            Heart(image, (x, y), group)
+
 def collide():
     if car.alive_flag and pygame.sprite.spritecollide(car, obstacles, True, pygame.sprite.collide_mask):
         car.lives -= 1
@@ -143,18 +173,27 @@ def collide():
                 obstacle.kill()
             car.kill_count += 1
 
-def score_card(dt):
-    if car.alive_flag:
-        scorepoints = int(pygame.time.get_ticks()/1000) + (car.kill_count*10)
-        final_score = scorepoints
+def score_card(score, dt):
+    
     score_surf = Font1.render(str(final_score),True, color=milk)
     score_rect = score_surf.get_frect(midtop = (WIDTH//2, 100))
     display_surface.blit(score_surf, score_rect)
     pygame.draw.rect(display_surface, milk, score_rect.inflate(20,4).move(0,-5),5,10,10)
+
+def score():
+    global final_score
+    if car.alive_flag:
+        scorepoints = int(pygame.time.get_ticks()/1000) + (car.kill_count*10)
+        final_score = scorepoints
+    return final_score
+
+def draw_hearts(lives, surface):
+    pass
 #Sprite Groups
 sprites1 = pygame.sprite.Group()
 obstacles = pygame.sprite.Group()
 firearms = pygame.sprite.Group()
+hearts1 = pygame.sprite.Group()
 
 # instances
 for i in range(10):
@@ -186,6 +225,7 @@ while running:
         car.can_shoot = False
 
     car.laser_timer()
+
          
     # fill the screen with a color to wipe away anything from last frame
     display_surface.fill(cosmos)
@@ -194,16 +234,11 @@ while running:
     # RENDER YOUR GAME HERE
     sprites1.update(dt)
     sprites1.draw(display_surface)
-    score_card(dt)
+    Heart(heart_surf,(10,10), hearts1)
+    update_lives(heart_surf,car.lives,hearts1)    
+    hearts1.draw(display_surface)
+    score_card(score(), dt)
     collide()
-
-    '''# bounce car
-    if car_rect.left < 0 or car_rect.right > WIDTH :
-        car_direction.x = car_direction.x * -1
-    if car_rect.top <0 or car_rect.bottom > HEIGHT :
-        car_direction.y = car_direction.y * -1'''
-    # car movement
-    '''car_rect.center += car_direction * car_speed * dt'''
     
     # flip() the display to put your work on screen
     pygame.display.update()
